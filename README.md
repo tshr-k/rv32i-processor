@@ -5,6 +5,32 @@ A RISC-V processor in SystemVerilog, supporting the entire RV32I instruction set
 The design is verified by self-checking testbenches using Python and cocotb. There are unit tests that verify each module against a Python reference model and integration tests which run hex programs on each core and check the final architectural state. The
 single-cycle core is also differentially tested against [Spike](https://github.com/riscv-software-src/riscv-isa-sim), the RISC-V ISA reference simulator, comparing every retired instruction.
 
+## Repository organisation
+
+```
+.
+├── rtl/
+│   ├── pkg/           Shared packages: types, exception codes and control encodings
+│   ├── common/        Synthesisable modules shared by both cores
+│   ├── single_cycle/  Single-cycle datapath, core, exception unit and top levels
+│   └── pipeline/      Pipelined datapath, core, hazard and exception units, I-cache and top level
+│
+├── tb/                cocotb testbenches, test programs and the Spike harness
+│   ├── models/        Python reference models used by the unit tests
+│   ├── common/        Unit tests for rtl/common/
+│   ├── single_cycle/  Unit, integration and Spike differential tests
+│   └── pipeline/      Unit and integration tests (integration tests run under
+│                      several instruction memory latencies and cache sizes)
+├── hex/
+│   ├── instr/         Instruction memory images, one per test program
+│   └── data/          Data memory images
+│
+├── asm/               Test programs as assembly, adapted to Spike's memory map
+├── scripts/           Scripts for running the unit, single-cycle, pipeline or all tests
+├── build/             Generated simulation builds and FST waveform traces
+└── Makefile           cocotb build and test targets
+```
+
 ## Features
 
 - Full RV32I base integer instruction set with basic exception handling
@@ -27,29 +53,6 @@ single-cycle core is also differentially tested against [Spike](https://github.c
 
 Software CSR access (i.e., the Zicsr extension) is not yet implemented, so the
 machine CSRs are written only on trap entry. `FENCE` is treated as a no-op since the data memory module guarantees that queries are fulfilled in order.
-
-## Repository organisation
-
-- `rtl/pkg/`: shared SystemVerilog packages (types, exception codes, ALU, LSU
-  and controller encodings).
-- `rtl/common/`: synthesisable modules shared by both cores.
-- `rtl/single_cycle/`: single-cycle datapath, core, exception unit and top
-  level.
-- `rtl/pipeline/`: pipelined datapath, core, hazard unit, exception unit and
-  top level.
-- `tb/models/`: Python reference models used by the unit tests.
-- `tb/common/`, `tb/single_cycle/`, `tb/pipeline/`: cocotb testbenches. The
-  pipeline integration tests run under several instruction memory latencies and
-  cache sizes.
-- `tb/programs.py`: test programs and the architectural state each one must
-  leave behind.
-- `tb/spike.py`: differential testing against Spike.
-- `hex/instr/`, `hex/data/`: instruction and data memory images.
-- `asm/`: assembly versions of the test programs, adapted to Spike's memory map.
-- `scripts/`: commands for running the unit, single-cycle, pipeline or all
-  tests.
-- `Makefile`: cocotb build and test targets.
-- `build/`: generated simulation builds and waveform traces.
 
 ## Dependencies
 

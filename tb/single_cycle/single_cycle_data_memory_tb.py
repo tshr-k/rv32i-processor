@@ -4,20 +4,14 @@ import cocotb
 from bits_32 import Bits32
 from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, Timer
-from models.data_memory_model import (
-    DataMemoryModel,
-    DataMemoryReadInputs,
-    DataMemoryWriteInputs,
+from models.single_cycle_data_memory_model import (
+    SingleCycleDataMemoryModel,
+    SingleCycleDataMemoryReadInputs,
+    SingleCycleDataMemoryWriteInputs,
 )
 
 
-def clear_data_memory(u_data_memory) -> None:
-    """Keeps stores from an earlier test in the same simulation from masking a failure."""
-    for i in range(len(u_data_memory.data)):
-        u_data_memory.data[i].value = 0
-
-
-async def write_memory(dut, inputs: DataMemoryWriteInputs) -> None:
+async def write_memory(dut, inputs: SingleCycleDataMemoryWriteInputs) -> None:
     dut.word_addr.value = inputs.word_addr
     dut.write_data.value = inputs.write_data
     dut.write_strobe.value = inputs.write_strobe
@@ -26,7 +20,9 @@ async def write_memory(dut, inputs: DataMemoryWriteInputs) -> None:
     await Timer(1, unit="ns")
 
 
-async def assert_read_value(dut, model: DataMemoryModel, inputs: DataMemoryReadInputs) -> None:
+async def assert_read_value(
+    dut, model: SingleCycleDataMemoryModel, inputs: SingleCycleDataMemoryReadInputs
+) -> None:
     dut.word_addr.value = inputs.word_addr
     await Timer(1, unit="ns")
 
@@ -39,19 +35,19 @@ async def assert_read_value(dut, model: DataMemoryModel, inputs: DataMemoryReadI
 
 
 @cocotb.test
-async def test_data_memory_byte_writes(dut):
+async def test_single_cycle_data_memory_byte_writes(dut):
     cocotb.start_soon(Clock(dut.clk, 10, unit="ns").start(start_high=False))
-    model = DataMemoryModel()
+    model = SingleCycleDataMemoryModel()
 
     for word_addr in range(32):
-        inputs = DataMemoryWriteInputs(
+        inputs = SingleCycleDataMemoryWriteInputs(
             word_addr=word_addr, write_data=Bits32.random().u, write_strobe=0xF
         )
         await write_memory(dut, inputs)
         model.write(inputs)
 
     for _ in range(100):
-        inputs = DataMemoryWriteInputs(
+        inputs = SingleCycleDataMemoryWriteInputs(
             word_addr=random.randrange(32),
             write_data=Bits32.random().u,
             write_strobe=random.randint(1, 0xF),
@@ -59,40 +55,46 @@ async def test_data_memory_byte_writes(dut):
 
         await write_memory(dut, inputs)
         model.write(inputs)
-        await assert_read_value(dut, model, DataMemoryReadInputs(word_addr=inputs.word_addr))
+        await assert_read_value(
+            dut, model, SingleCycleDataMemoryReadInputs(word_addr=inputs.word_addr)
+        )
 
 
 @cocotb.test
-async def test_data_memory_write_enable(dut):
+async def test_single_cycle_data_memory_write_enable(dut):
     cocotb.start_soon(Clock(dut.clk, 10, unit="ns").start(start_high=False))
-    model = DataMemoryModel()
+    model = SingleCycleDataMemoryModel()
     word_addr = 0
 
     for inputs in [
-        DataMemoryWriteInputs(word_addr=word_addr, write_data=0x12345678, write_strobe=0xF),
-        DataMemoryWriteInputs(
+        SingleCycleDataMemoryWriteInputs(
+            word_addr=word_addr, write_data=0x12345678, write_strobe=0xF
+        ),
+        SingleCycleDataMemoryWriteInputs(
             word_addr=word_addr, write_data=0xDEADBEEF, write_strobe=0xF, write_en=False
         ),
     ]:
         await write_memory(dut, inputs)
         model.write(inputs)
 
-    await assert_read_value(dut, model, DataMemoryReadInputs(word_addr=word_addr))
+    await assert_read_value(dut, model, SingleCycleDataMemoryReadInputs(word_addr=word_addr))
 
 
 @cocotb.test
-async def test_data_memory_address_wrap(dut):
+async def test_single_cycle_data_memory_address_wrap(dut):
     cocotb.start_soon(Clock(dut.clk, 10, unit="ns").start(start_high=False))
-    model = DataMemoryModel()
+    model = SingleCycleDataMemoryModel()
     depth = len(model.memory)
 
     for word_addr in [0, 1, depth - 1]:
         for alias in [word_addr + depth, word_addr + 2 * depth, (1 << 30) - depth + word_addr]:
             # Write through the aliased address, then read back through the in-range one
-            inputs = DataMemoryWriteInputs(
+            inputs = SingleCycleDataMemoryWriteInputs(
                 word_addr=alias, write_data=Bits32.random().u, write_strobe=0xF
             )
             await write_memory(dut, inputs)
             model.write(inputs)
-            await assert_read_value(dut, model, DataMemoryReadInputs(word_addr=word_addr))
-            await assert_read_value(dut, model, DataMemoryReadInputs(word_addr=alias))
+            await assert_read_value(
+                dut, model, SingleCycleDataMemoryReadInputs(word_addr=word_addr)
+            )
+            await assert_read_value(dut, model, SingleCycleDataMemoryReadInputs(word_addr=alias))

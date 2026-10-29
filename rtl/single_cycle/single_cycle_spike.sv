@@ -44,7 +44,7 @@ module single_cycle_spike #(
         .instruction(instruction)
     );
 
-    data_memory #(
+    single_cycle_data_memory #(
         .DEPTH     (MEM_DEPTH),
         .IMAGE_PATH(DATA_MEM_IMAGE_PATH)
     ) u_data_memory (

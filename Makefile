@@ -34,7 +34,7 @@ ifdef TEST  # Unit test: <module> must match exactly one rtl/*/<module>.sv
 	COCOTB_TOPLEVEL = $(TEST)
 	COCOTB_TEST_MODULES = tb.$(TEST_DIR).$(TEST)_tb
 
-	ifeq ($(TEST),data_memory)
+	ifneq ($(filter %data_memory,$(TEST)),)
 		COMPILE_ARGS += -GIMAGE_PATH='"$(DATA_MEM_IMAGE_PATH)"'
 	else ifneq ($(filter %instruction_memory,$(TEST)),)
 		COMPILE_ARGS += -GIMAGE_PATH='"$(INSTR_MEM_IMAGE_PATH)"'

@@ -1,6 +1,6 @@
 import rv32i_pkg::*;
 
-module data_memory #(
+module single_cycle_data_memory #(
     parameter int unsigned DEPTH      = 256,
     parameter              IMAGE_PATH = DEFAULT_DATA_MEM_IMAGE_PATH
 ) (

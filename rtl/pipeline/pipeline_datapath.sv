@@ -50,8 +50,9 @@ module pipeline_datapath (
     output logic               pc_redirect_en_EX,  // Asserted on a jump or taken-branch instruction
 
     // LSU <-> data memory
+    output word_addr_t         memory_read_word_addr_EX,  // Sent from EX, as the read is synchronous
     input  word_t              memory_read_data_raw_MEM,
-    output word_addr_t         memory_word_addr_MEM,
+    output word_addr_t         memory_write_word_addr_MEM,
     output logic               memory_write_en_MEM,
     output word_t              memory_write_data_MEM,
     output logic [3:0]         memory_write_strobe_MEM,
@@ -306,6 +307,10 @@ module pipeline_datapath (
     assign is_load_EX = (control_EX.rf_write_data_sel == RF_WRITE_MEM_RES)
                      && control_EX.rf_write_en;
 
+    // Data memory read address, so the read data is ready in MEM
+    // Reads have no side effects, so this needn't be a load, and may be flushed
+    assign memory_read_word_addr_EX = alu_result_EX[31:2];
+
     // Can only be thrown on a jump or taken branch
     logic instr_addr_misaligned_EX;
 
@@ -373,7 +378,7 @@ module pipeline_datapath (
     lsu u_lsu (
         .addr                 (memory_addr_MEM),
         .memory_op            (control_MEM.memory_op),
-        .word_addr            (memory_word_addr_MEM),
+        .word_addr            (memory_write_word_addr_MEM),
         .read_data_raw        (memory_read_data_raw_MEM),
         .read_data_aligned    (load_data_MEM),
         .write_data_in        (store_data_MEM),

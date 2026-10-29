@@ -8,18 +8,19 @@ common_tests=(
     machine_csr
     immediate_decoder
     register_file
-    data_memory
 )
 
 single_cycle_tests=(
     single_cycle_exception_unit
     single_cycle_instruction_memory
+    single_cycle_data_memory
 )
 
 pipeline_tests=(
     pipeline_icache
     pipeline_icache_controller
     pipeline_instruction_memory
+    pipeline_data_memory
 )
 
 for test in "${common_tests[@]}" "${single_cycle_tests[@]}" "${pipeline_tests[@]}"; do

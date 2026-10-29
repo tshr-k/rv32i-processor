@@ -7,12 +7,12 @@ from tb.bits_32 import Bits32
 
 
 @dataclass(frozen=True)
-class DataMemoryReadInputs:
+class SingleCycleDataMemoryReadInputs:
     word_addr: int
 
 
 @dataclass(frozen=True)
-class DataMemoryWriteInputs:
+class SingleCycleDataMemoryWriteInputs:
     word_addr: int
     write_data: int
     write_strobe: int
@@ -20,11 +20,11 @@ class DataMemoryWriteInputs:
 
 
 @dataclass(frozen=True)
-class DataMemoryReadOutputs:
+class SingleCycleDataMemoryReadOutputs:
     read_data: int | None
 
 
-class DataMemoryModel:
+class SingleCycleDataMemoryModel:
     def __init__(self, depth: int = 256, image_path: str | Path | None = None):
         self.memory: list[list[int | None]] = [[None] * 4 for _ in range(depth)]
         if image_path is not None:
@@ -48,17 +48,17 @@ class DataMemoryModel:
             self.memory[word_addr] = [(value >> (8 * byte_index)) & 0xFF for byte_index in range(4)]
             word_addr += 1
 
-    def read(self, inputs: DataMemoryReadInputs) -> DataMemoryReadOutputs:
+    def read(self, inputs: SingleCycleDataMemoryReadInputs) -> SingleCycleDataMemoryReadOutputs:
         word = self.memory[self._wrap_address(inputs.word_addr)]
         if any(byte is None for byte in word):
-            return DataMemoryReadOutputs(read_data=None)
-        return DataMemoryReadOutputs(
+            return SingleCycleDataMemoryReadOutputs(read_data=None)
+        return SingleCycleDataMemoryReadOutputs(
             read_data=sum(
                 byte << (8 * byte_index) for byte_index, byte in enumerate(word) if byte is not None
             )
         )
 
-    def write(self, inputs: DataMemoryWriteInputs) -> None:
+    def write(self, inputs: SingleCycleDataMemoryWriteInputs) -> None:
         word_addr = self._wrap_address(inputs.word_addr)
         if not 0 <= inputs.write_strobe <= 0xF:
             raise ValueError("Write strobe must be a 4-bit value.")

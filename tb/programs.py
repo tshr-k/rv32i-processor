@@ -4,7 +4,6 @@ from pathlib import Path
 import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, Timer
-from common.data_memory_tb import clear_data_memory
 from common.register_file_tb import clear_register_file, log_register_file
 
 
@@ -19,6 +18,13 @@ def load_instruction_memory(u_instruction_memory, image_path: Path = Path("hex/i
 
             u_instruction_memory.instructions[current_index].value = int(line, 16)
             current_index += 1
+
+
+def clear_data_memory(u_data_memory) -> None:
+    """Works for both the single-cycle and pipeline data memories."""
+    # Prevents stores from an earlier test in the same simulation from masking a failure
+    for i in range(len(u_data_memory.data)):
+        u_data_memory.data[i].value = 0
 
 
 @dataclass(frozen=True)
@@ -127,6 +133,22 @@ LOAD_USE = Program(
     memory={0x00: 0xFFFFFFFE, 0x04: 0x40, 0x08: 0xFFFFFFFE, 0x0C: 0x74, 0x40: 0x7F},
 )
 
+STORE_LOAD = Program(
+    image_path=Path("hex/instr/store_load.hex"),
+    cycles=100,
+    registers={
+        1: 0x11223344,
+        2: 0x11223344,
+        3: 0x55,
+        4: 0x11225544,
+        5: 0xFFFFFFFF,
+        6: 0xFFFF,
+        10: 1,
+        11: 2,
+    },
+    memory={0x00: 0xFFFF5544, 0x0C: 1},
+)
+
 CONTROL_FLOW = Program(
     image_path=Path("hex/instr/control_flow.hex"),
     cycles=150,
@@ -182,6 +204,7 @@ PROGRAMS = [
     FORWARDING,
     FORWARDING_X0,
     LOAD_USE,
+    STORE_LOAD,
     CONTROL_FLOW,
     TRAP_MISALIGNED,
     TRAP_ILLEGAL,
@@ -205,6 +228,11 @@ async def run_program(top, program: Program, cycles_per_fetch: int = 1) -> None:
     cycles_per_fetch scales program.cycles, for cores whose fetches can take more than one cycle.
     """
     cocotb.start_soon(Clock(top.clk, 10, unit="ns").start(start_high=False))
+
+    # Reset the earlier program's PC first, or the new program's instruction at that PC would run
+    top.reset.value = 1
+    await RisingEdge(top.clk)
+    await Timer(1, unit="ns")
 
     register_file = top.u_core.u_datapath.u_register_file
     load_instruction_memory(top.u_instruction_memory, program.image_path)

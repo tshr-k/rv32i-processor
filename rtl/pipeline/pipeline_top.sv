@@ -13,8 +13,9 @@ module pipeline_top #(
 
     output word_t debug_instruction_addr  // Prevent the synthesiser from optimising internal logic away
 );
+    word_addr_t memory_read_word_addr;
     word_t      memory_read_data_raw;
-    word_addr_t memory_word_addr;
+    word_addr_t memory_write_word_addr;
     logic       memory_write_en;
     word_t      memory_write_data;
     logic [3:0] memory_write_strobe;
@@ -43,8 +44,9 @@ module pipeline_top #(
     pipeline_core u_core (
         .clk                 (clk),
         .reset               (reset),
-        .memory_read_data_raw(memory_read_data_raw),
-        .memory_word_addr    (memory_word_addr),
+        .memory_read_word_addr (memory_read_word_addr),
+        .memory_read_data_raw  (memory_read_data_raw),
+        .memory_write_word_addr(memory_write_word_addr),
         .memory_write_en     (memory_write_en),
         .memory_write_data   (memory_write_data),
         .memory_write_strobe (memory_write_strobe),
@@ -99,15 +101,16 @@ module pipeline_top #(
         .response_data    (instr_mem_response_data)
     );
 
-    data_memory #(
+    pipeline_data_memory #(
         .DEPTH     (DATA_MEM_DEPTH),
         .IMAGE_PATH(DATA_MEM_IMAGE_PATH)
     ) u_data_memory (
-        .clk         (clk),
-        .word_addr   (memory_word_addr),
-        .write_en    (memory_write_en),
-        .write_data  (memory_write_data),
-        .write_strobe(memory_write_strobe),
-        .read_data   (memory_read_data_raw)
+        .clk            (clk),
+        .read_word_addr (memory_read_word_addr),
+        .read_data      (memory_read_data_raw),
+        .write_word_addr(memory_write_word_addr),
+        .write_en       (memory_write_en),
+        .write_data     (memory_write_data),
+        .write_strobe   (memory_write_strobe)
     );
 endmodule

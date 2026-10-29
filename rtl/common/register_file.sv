@@ -25,21 +25,23 @@ module register_file #(
         end
     end
 
+    logic bypass_1_en;
+    logic bypass_2_en;
+
+    assign bypass_1_en = WRITE_THROUGH && write_en && (write_addr == read_addr_1);
+    assign bypass_2_en = WRITE_THROUGH && write_en && (write_addr == read_addr_2);
+
     // Combinational read, with optional write-through bypass
     always_comb begin
         read_data_1 = '0;
         read_data_2 = '0;
 
         if (read_addr_1 != '0) begin
-            read_data_1 = (WRITE_THROUGH && write_en && (write_addr == read_addr_1))
-                ? write_data
-                : registers[read_addr_1];
+            read_data_1 = bypass_1_en ? write_data : registers[read_addr_1];
         end
 
         if (read_addr_2 != '0) begin
-            read_data_2 = (WRITE_THROUGH && write_en && (write_addr == read_addr_2))
-                ? write_data
-                : registers[read_addr_2];
+            read_data_2 = bypass_2_en ? write_data : registers[read_addr_2];
         end
     end
 endmodule

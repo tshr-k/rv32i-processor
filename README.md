@@ -34,7 +34,7 @@ single-cycle core is also differentially tested against [Spike](https://github.c
 ## Features
 
 - Full RV32I base integer instruction set with basic exception handling
-- Single-cycle core and 5-stage pipelined core built from the same shared modules (ALU, comparator, controller, immediate decoder, register file, LSU, data memory and machine CSRs).
+- Single-cycle core and 5-stage pipelined core built from the same shared modules (ALU, comparator, controller, immediate decoder, register file, LSU and machine CSRs).
 - Pipeline hazard handling:
   - Forwarding from the MEM and WB stages to EX, with the newer result taking priority, and no forwarding from writes to `x0`.
   - Load-use hazard detection with a one-cycle stall.
@@ -49,6 +49,7 @@ single-cycle core is also differentially tested against [Spike](https://github.c
   address, misaligned load and store addresses, `ECALL` and `EBREAK`. On a trap, `mepc` and `mcause` are recorded and execution jumps to `mtvec` (direct mode only); `MRET` returns to `mepc`.
 - Byte, half-word and word loads and stores, with sign or zero extension.
 - Instruction and data memories initialised from hex files, with a configurable depth. The single-cycle core reads its instruction memory asynchronously, while the pipelined core's responds after a configurable latency.
+- Separate data memories for each core. The single-cycle core's is read asynchronously, while the pipelined core's has a synchronous read so that it can be inferred as block RAM: the load address is sent from EX, so the data is ready when the load reaches MEM, while stores still write from MEM. A registered store-to-load bypass covers a load reading the word that the store just ahead of it is writing.
 - FST waveform traces for every simulation run.
 
 Software CSR access (i.e., the Zicsr extension) is not yet implemented, so the
@@ -94,10 +95,10 @@ register (`x31 = 0x80000200`) instead of at addresses relative to `x0`.
 
 ## Timing
 
-Quartus Timing Analyzer shows that the worst setup slack is currently on the data hazard forwarding path and the data memory read path:
-1. 4.833 ns: `rs1_forward_sel_EX` -> `pc_next_IF`
-2. 4.918 ns: `control_MEM.rf_write_data_sel` -> `pc_next_IF`
-3. 4.994 ns: `alu_result_MEM` -> `load_data_MEM` (probably because data memory isn't being inferred as BRAM yet)
+Quartus Timing Analyzer shows that the worst setup slack is currently on paths of the form WB -> forwarding to EX -> branch decision -> ID:
+1. 4.817 ns: `load_data_WB` -> `instruction_ID`
+2. 5.009 ns: `alu_result_WB` -> `instruction_ID`
+3. 5.053 ns: `load_data_WB` -> `u_register_file` read address register (block RAM)
 
 
 ## Repository history note

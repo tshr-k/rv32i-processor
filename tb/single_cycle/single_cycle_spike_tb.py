@@ -13,6 +13,7 @@ PROGRAMS = [
         "forwarding",
         "forwarding_x0",
         "load_use",
+        "store_load",
         "control_flow",
     ]
 ]

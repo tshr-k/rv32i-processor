@@ -49,7 +49,7 @@ single-cycle core is also differentially tested against [Spike](https://github.c
   address, misaligned load and store addresses, `ECALL` and `EBREAK`. On a trap, `mepc` and `mcause` are recorded and execution jumps to `mtvec` (direct mode only); `MRET` returns to `mepc`.
 - Byte, half-word and word loads and stores, with sign or zero extension.
 - Instruction and data memories initialised from hex files, with a configurable depth. The single-cycle core reads its instruction memory asynchronously, while the pipelined core's responds after a configurable latency.
-- Separate data memories for each core. The single-cycle core's is read asynchronously, while the pipelined core's has a synchronous read so that it can be inferred as block RAM: the load address is sent from EX, so the data is ready when the load reaches MEM, while stores still write from MEM. A registered store-to-load bypass covers a load reading the word that the store just ahead of it is writing.
+- Separate data memories for each core. The single-cycle core's is read asynchronously, while the pipelined core's has a synchronous read so that it can be inferred as block RAM on an FPGA; since the BRAM registers the address, this register can be treated as the EX/MEM pipeline register. A registered store-to-load bypass covers a load reading the word that the store just ahead of it is writing.
 - FST waveform traces for every simulation run.
 
 Software CSR access (i.e., the Zicsr extension) is not yet implemented, so the
@@ -71,6 +71,7 @@ with, for example, `make TEST=alu` or `make ARCH=pipeline`. Top-level parameters
 can be overridden for either, for example
 `make ARCH=pipeline PARAMS="INSTR_MEM_LATENCY=1 ICACHE_NUM_LINES=2"`.
 
+<!--
 ## Differential testing against Spike
 
 `make ARCH=single_cycle SPIKE=1` runs each trap-free program in `asm/` on both Spike and the RTL,
@@ -91,7 +92,7 @@ and checks that they retire the same instructions with the same effects, in orde
 The programs must not trap: without Zicsr instructions, nothing can point `mtvec` at a handler, and
 Spike's `mtvec` resets to 0, where it has no memory. A trap on Spike shows up as fewer than `N`
 retired instructions, which fails the test. For the same reason, data lives in memory through a base
-register (`x31 = 0x80000200`) instead of at addresses relative to `x0`.
+register (`x31 = 0x80000200`) instead of at addresses relative to `x0`. -->
 
 ## Timing
 
@@ -99,11 +100,3 @@ Quartus Timing Analyzer shows that the worst setup slack is currently on paths o
 1. 4.817 ns: `load_data_WB` -> `instruction_ID`
 2. 5.009 ns: `alu_result_WB` -> `instruction_ID`
 3. 5.053 ns: `load_data_WB` -> `u_register_file` read address register (block RAM)
-
-
-## Repository history note
-
-The original Git metadata for this project was accidentally lost during development
-(October 2026). The commit history in this repository was reconstructed from surviving
-shell history (the original `git add`/`git commit` commands and messages) and editor-local
-file snapshots.

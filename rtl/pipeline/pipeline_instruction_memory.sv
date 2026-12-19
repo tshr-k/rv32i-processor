@@ -33,24 +33,27 @@ module pipeline_instruction_memory #(
 
     typedef logic [COUNTER_WIDTH-1:0] counter_t;
 
-    counter_t   cycles_remaining;  // Zero when idle
-    word_addr_t pending_word_addr;
+    counter_t cycles_remaining;  // Zero when idle
 
     assign request_ready  = (cycles_remaining == '0);
     assign response_valid = (cycles_remaining == counter_t'(1));
-
-    // Asynchronous read of the pending request's word
-    // Upper address bits are ignored, so out-of-range addresses wrap around
-    assign response_data = instructions[pending_word_addr[(INSTR_ADDR_WIDTH+2) - 1 : 2]];
 
     always_ff @(posedge clk) begin
         if (reset) begin
             cycles_remaining <= '0;
         end else if (request_valid && request_ready) begin
-            cycles_remaining  <= counter_t'(LATENCY);
-            pending_word_addr <= request_word_addr;
+            cycles_remaining <= counter_t'(LATENCY);
         end else if (cycles_remaining != '0) begin
             cycles_remaining <= cycles_remaining - counter_t'(1);
+        end
+    end
+
+    // Synchronous read on request acceptance, for block RAM inference
+    // The word is held until the response, since no new request is accepted while one is pending
+    // Upper address bits are ignored, so out-of-range addresses wrap around
+    always_ff @(posedge clk) begin
+        if (request_valid && request_ready) begin
+            response_data <= instructions[request_word_addr[(INSTR_ADDR_WIDTH+2) - 1 : 2]];
         end
     end
 endmodule

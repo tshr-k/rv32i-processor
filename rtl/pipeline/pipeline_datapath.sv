@@ -208,7 +208,7 @@ module pipeline_datapath (
     // Allow forwarding of the register file write data from WB or MEM to EX
     word_t rf_read_data_1_EX_eff;
     word_t rf_read_data_2_EX_eff;
-    word_t forward_data_MEM;  // Data forwarded from MEM to EX
+    word_t rf_write_data_nonload_MEM;  // Data forwarded from MEM to EX
 
     always_comb begin
         rf_read_data_1_EX_eff = 'x;
@@ -216,13 +216,13 @@ module pipeline_datapath (
 
         unique case (rs1_forward_sel_EX)
             RS1_FWD_NONE: rf_read_data_1_EX_eff = rf_read_data_1_EX;
-            RS1_FWD_MEM:  rf_read_data_1_EX_eff = forward_data_MEM;
+            RS1_FWD_MEM:  rf_read_data_1_EX_eff = rf_write_data_nonload_MEM;
             RS1_FWD_WB:   rf_read_data_1_EX_eff = rf_write_data_WB;
         endcase
 
         unique case (rs2_forward_sel_EX)
             RS2_FWD_NONE: rf_read_data_2_EX_eff = rf_read_data_2_EX;
-            RS2_FWD_MEM:  rf_read_data_2_EX_eff = forward_data_MEM;
+            RS2_FWD_MEM:  rf_read_data_2_EX_eff = rf_write_data_nonload_MEM;
             RS2_FWD_WB:   rf_read_data_2_EX_eff = rf_write_data_WB;
         endcase
     end
@@ -244,7 +244,6 @@ module pipeline_datapath (
         unique case (control_EX.alu_b_sel)
             ALU_B_RS2: alu_b_EX = rf_read_data_2_EX_eff;
             ALU_B_IMM: alu_b_EX = immediate_EX;
-            ALU_B_4:   alu_b_EX = 4;
         endcase
     end
 
@@ -351,17 +350,17 @@ module pipeline_datapath (
 
     assign rf_write_en_MEM = control_MEM.rf_write_en;
 
-    // Data to forward to the EX stage
+    // Register file write data for all non-load instructions, forwarded to EX and pipelined down to WB
     always_comb begin
-        forward_data_MEM = 'x;
+        rf_write_data_nonload_MEM = 'x;
 
         unique case (control_MEM.rf_write_data_sel)
-            RF_WRITE_ALU_RES:   forward_data_MEM = alu_result_MEM;
-            RF_WRITE_PC_PLUS_4: forward_data_MEM = pc_plus_4_MEM;
-            RF_WRITE_IMM:       forward_data_MEM = immediate_MEM;
+            RF_WRITE_ALU_RES:   rf_write_data_nonload_MEM = alu_result_MEM;
+            RF_WRITE_PC_PLUS_4: rf_write_data_nonload_MEM = pc_plus_4_MEM;
+            RF_WRITE_IMM:       rf_write_data_nonload_MEM = immediate_MEM;
 
-            // Forwarding of the memory result won't actually happen until the WB stage, so this value is a don't care
-            RF_WRITE_MEM_RES:   forward_data_MEM = '0;
+            // The load data isn't available until WB, where it is selected instead, so this value is a don't care
+            RF_WRITE_MEM_RES:   rf_write_data_nonload_MEM = '0;
         endcase
     end
 
@@ -417,36 +416,24 @@ module pipeline_datapath (
 
     // MEM->WB pipeline register
     control_t control_WB;
-    word_t    alu_result_WB;
     word_t    load_data_WB;
-    word_t    immediate_WB;
-
-    word_t    pc_plus_4_WB;
+    word_t    rf_write_data_nonload_WB;  // Already selected in MEM
 
     always_ff @(posedge clk) begin
         if (reset || flush_WB) begin
-            control_WB       <= CONTROL_NOP;
+            control_WB               <= CONTROL_NOP;
         end else begin
-            control_WB       <= control_MEM;
-            rf_write_addr_WB <= rf_write_addr_MEM;
-            load_data_WB     <= load_data_MEM;
-            immediate_WB     <= immediate_MEM;
-            alu_result_WB    <= alu_result_MEM;
-            pc_plus_4_WB     <= pc_plus_4_MEM;
+            control_WB               <= control_MEM;
+            rf_write_addr_WB         <= rf_write_addr_MEM;
+            load_data_WB             <= load_data_MEM;
+            rf_write_data_nonload_WB <= rf_write_data_nonload_MEM;
         end
     end
 
     assign rf_write_en_WB = control_WB.rf_write_en;
 
     // Register file write data
-    always_comb begin
-        rf_write_data_WB = 'x;
-
-        unique case (control_WB.rf_write_data_sel)
-            RF_WRITE_ALU_RES:   rf_write_data_WB = alu_result_WB;
-            RF_WRITE_MEM_RES:   rf_write_data_WB = load_data_WB;
-            RF_WRITE_PC_PLUS_4: rf_write_data_WB = pc_plus_4_WB;
-            RF_WRITE_IMM:       rf_write_data_WB = immediate_WB;
-        endcase
-    end
+    assign rf_write_data_WB = (control_WB.rf_write_data_sel == RF_WRITE_MEM_RES)
+                            ? load_data_WB
+                            : rf_write_data_nonload_WB;
 endmodule

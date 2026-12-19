@@ -102,7 +102,6 @@ module single_cycle_datapath (
         unique case (alu_b_sel)
             ALU_B_RS2: alu_b = rf_read_data_2;
             ALU_B_IMM: alu_b = immediate;
-            ALU_B_4:   alu_b = 4;
         endcase
     end
 

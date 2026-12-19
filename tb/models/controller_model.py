@@ -34,7 +34,6 @@ class AluASel(IntEnum):
 class AluBSel(IntEnum):
     ALU_B_RS2 = 0
     ALU_B_IMM = 1
-    ALU_B_4 = 2
 
 
 class MemoryOp(IntEnum):

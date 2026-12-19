@@ -11,10 +11,9 @@ package controller_pkg;
         ALU_A_PC
     } alu_a_sel_t;
 
-    typedef enum logic [1:0] {
+    typedef enum logic {
         ALU_B_RS2,
-        ALU_B_IMM,
-        ALU_B_4
+        ALU_B_IMM
     } alu_b_sel_t;
 
     typedef enum logic [1:0] {

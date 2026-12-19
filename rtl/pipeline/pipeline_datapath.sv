@@ -108,7 +108,11 @@ module pipeline_datapath (
         if (reset || flush_ID) begin
             instruction_ID <= INSTR_NOP;  // Decoded by the controller as a NOP
         end else if (!stall_ID) begin
-            instruction_ID      <= instruction_IF;
+            instruction_ID <= instruction_IF;
+        end
+
+        // Not flushed, as these are don't cares for a NOP
+        if (!stall_ID) begin
             pc_plus_4_ID        <= pc_plus_4_IF;
             instruction_addr_ID <= instruction_addr_IF;
         end
@@ -189,20 +193,22 @@ module pipeline_datapath (
 
     always_ff @(posedge clk) begin
         if (reset || flush_EX) begin
-            control_EX          <= CONTROL_NOP;
-            rs1_forward_sel_EX  <= RS1_FWD_NONE;
-            rs2_forward_sel_EX  <= RS2_FWD_NONE;
+            control_EX         <= CONTROL_NOP;
+            rs1_forward_sel_EX <= RS1_FWD_NONE;
+            rs2_forward_sel_EX <= RS2_FWD_NONE;
         end else begin
-            control_EX          <= control_ID;
-            rf_read_data_1_EX   <= rf_read_data_1_ID;
-            rf_read_data_2_EX   <= rf_read_data_2_ID;
-            instruction_addr_EX <= instruction_addr_ID;
-            immediate_EX        <= immediate_ID;
-            pc_plus_4_EX        <= pc_plus_4_ID;
-            rf_write_addr_EX    <= rf_write_addr_ID;
-            rs1_forward_sel_EX  <= rs1_forward_sel_ID;
-            rs2_forward_sel_EX  <= rs2_forward_sel_ID;
+            control_EX         <= control_ID;
+            rs1_forward_sel_EX <= rs1_forward_sel_ID;
+            rs2_forward_sel_EX <= rs2_forward_sel_ID;
         end
+
+        // Not flushed, as these are don't cares for a NOP
+        rf_read_data_1_EX   <= rf_read_data_1_ID;
+        rf_read_data_2_EX   <= rf_read_data_2_ID;
+        instruction_addr_EX <= instruction_addr_ID;
+        immediate_EX        <= immediate_ID;
+        pc_plus_4_EX        <= pc_plus_4_ID;
+        rf_write_addr_EX    <= rf_write_addr_ID;
     end
 
     // Allow forwarding of the register file write data from WB or MEM to EX
@@ -300,6 +306,23 @@ module pipeline_datapath (
         endcase
     end
 
+    // Register file write data for non-load instructions, pipelined down to MEM and WB for forwarding into EX
+    // Selected here rather than in MEM to keep this mux off the forwarding paths into EX
+    word_t rf_write_data_nonload_EX;
+
+    always_comb begin
+        rf_write_data_nonload_EX = 'x;
+
+        unique case (control_EX.rf_write_data_sel)
+            RF_WRITE_ALU_RES:   rf_write_data_nonload_EX = alu_result_EX;
+            RF_WRITE_PC_PLUS_4: rf_write_data_nonload_EX = pc_plus_4_EX;
+            RF_WRITE_IMM:       rf_write_data_nonload_EX = immediate_EX;
+
+            // The load data isn't available until WB, where it is selected instead, so this value is a don't care
+            RF_WRITE_MEM_RES:   rf_write_data_nonload_EX = '0;
+        endcase
+    end
+
     // For detecting data hazards and load-use hazards
     assign rf_write_en_EX = control_EX.rf_write_en;
 
@@ -327,10 +350,7 @@ module pipeline_datapath (
     control_t       control_MEM;
     word_t          rf_read_data_2_MEM;
     word_t          alu_result_MEM;
-    word_t          immediate_MEM;
     logic           instr_addr_misaligned_MEM;
-
-    word_t          pc_plus_4_MEM;  // For eventually writing to the register file in WB
 
     always_ff @(posedge clk) begin
         if (reset || flush_MEM) begin
@@ -343,26 +363,11 @@ module pipeline_datapath (
             rf_read_data_2_MEM        <= rf_read_data_2_EX_eff;
             rf_write_addr_MEM         <= rf_write_addr_EX;
             alu_result_MEM            <= alu_result_EX;
-            immediate_MEM             <= immediate_EX;
-            pc_plus_4_MEM             <= pc_plus_4_EX;
+            rf_write_data_nonload_MEM <= rf_write_data_nonload_EX;
         end
     end
 
     assign rf_write_en_MEM = control_MEM.rf_write_en;
-
-    // Register file write data for all non-load instructions, forwarded to EX and pipelined down to WB
-    always_comb begin
-        rf_write_data_nonload_MEM = 'x;
-
-        unique case (control_MEM.rf_write_data_sel)
-            RF_WRITE_ALU_RES:   rf_write_data_nonload_MEM = alu_result_MEM;
-            RF_WRITE_PC_PLUS_4: rf_write_data_nonload_MEM = pc_plus_4_MEM;
-            RF_WRITE_IMM:       rf_write_data_nonload_MEM = immediate_MEM;
-
-            // The load data isn't available until WB, where it is selected instead, so this value is a don't care
-            RF_WRITE_MEM_RES:   rf_write_data_nonload_MEM = '0;
-        endcase
-    end
 
     // Data memory LSU
     word_t memory_addr_MEM;
@@ -417,7 +422,7 @@ module pipeline_datapath (
     // MEM->WB pipeline register
     control_t control_WB;
     word_t    load_data_WB;
-    word_t    rf_write_data_nonload_WB;  // Already selected in MEM
+    word_t    rf_write_data_nonload_WB;  // Already selected in EX
 
     always_ff @(posedge clk) begin
         if (reset || flush_WB) begin

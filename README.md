@@ -96,7 +96,7 @@ register (`x31 = 0x80000200`) instead of at addresses relative to `x0`. -->
 
 ## Timing
 
-Quartus Timing Analyzer shows that the worst setup slack is currently on paths of the form WB -> forwarding to EX -> branch decision -> ID:
-1. 4.817 ns: `load_data_WB` -> `instruction_ID`
-2. 5.009 ns: `alu_result_WB` -> `instruction_ID`
-3. 5.053 ns: `load_data_WB` -> `u_register_file` read address register (block RAM)
+From Quartus Timing Analyzer: Fmax = 89.73 MHz, and the critical paths all involve branch resolution using a forwarded operand.
+1. `rf_write_data_nonload_MEM` -> MEM-to-EX forwarding mux -> comparator -> branch decision -> next PC mux -> `pc_IF`
+2. `rs2_forward_sel_EX` -> `rs2` forwarding mux -> comparator -> branch decision -> next PC mux -> `pc_IF`
+3. `control_WB.rf_write_data_sel` -> WB write data mux (load or non-load) -> WB-to-EX forwarding mux -> comparator -> branch decision -> next PC mux -> `pc_IF`
